@@ -364,6 +364,15 @@ class MainWindow(QMainWindow):
             visible = category_match and text_match
             card.setVisible(visible)
             visible_count += int(visible)
+
+        # Rebuild the grid after filtering so hidden cards do not leave empty cells.
+        while self.catalog_grid.count():
+            self.catalog_grid.takeAt(0)
+        visible_cards = [card for card in self.app_cards if card.isVisible()]
+        for index, card in enumerate(visible_cards):
+            self.catalog_grid.addWidget(card, index // 2, index % 2)
+        self.catalog_grid.setRowStretch((len(visible_cards) + 1) // 2, 1)
+
         if hasattr(self, "category_counter"):
             self.category_counter.setText(f"{visible_count} приложений")
 
