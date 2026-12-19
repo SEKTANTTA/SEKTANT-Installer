@@ -4,7 +4,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
     QLabel, QPushButton, QCheckBox, QFrame, QScrollArea, QTextEdit,
-    QMessageBox, QProgressBar, QGraphicsOpacityEffect, QSizePolicy
+    QMessageBox, QProgressBar, QGraphicsOpacityEffect, QSizePolicy, QLineEdit
 )
 from . import __version__
 from .catalog import APPS
@@ -102,9 +102,9 @@ class MainWindow(QMainWindow):
         hero_layout = QHBoxLayout(hero)
         hero_layout.setContentsMargins(22, 17, 22, 17)
         hero_text = QVBoxLayout()
-        hero_title = QLabel("Всё необходимое — в одном месте")
+        hero_title = QLabel("Установи всё нужное\\nв одном месте")
         hero_title.setObjectName("heroTitle")
-        hero_desc = QLabel("Выберите приложения. SEKTANT поможет установить их из официальных источников.")
+        hero_desc = QLabel("Выбери программы, которые хочешь установить,\\nи нажми «Установить выбранное».")
         hero_desc.setObjectName("muted")
         hero_text.addWidget(hero_title)
         hero_text.addWidget(hero_desc)
@@ -175,7 +175,14 @@ class MainWindow(QMainWindow):
         self.current_title = QLabel("Все приложения")
         self.current_title.setObjectName("sectionTitle")
         panel_head.addWidget(self.current_title)
+        self.search_input = QLineEdit()
+        self.search_input.setObjectName("searchInput")
+        self.search_input.setPlaceholderText("⌕  Поиск приложений…")
+        self.search_input.setClearButtonEnabled(True)
+        self.search_input.setFixedWidth(250)
+        self.search_input.textChanged.connect(self.filter_cards)
         panel_head.addStretch()
+        panel_head.addWidget(self.search_input)
         self.category_select_button = QPushButton("Выбрать категорию")
         self.category_select_button.clicked.connect(lambda: self.set_category_selection(True))
         self.category_clear_button = QPushButton("Снять выбор")
@@ -289,6 +296,7 @@ class MainWindow(QMainWindow):
             QPushButton#primary:hover {{ background: #347fe0; }}
             QPushButton:disabled {{ background: {c['progress']}; color: {c['muted']}; }}
             QLabel#sectionTitle {{ color: {c['text']}; font-size: 16pt; font-weight: 750; }}
+            QLineEdit#searchInput {{ background: {c['input']}; color: {c['text']}; border: 1px solid {c['border']}; border-radius: 18px; padding: 9px 13px; }}
             QFrame#appCard {{ background: {c['surface2']}; border: 1px solid {c['border']}; border-radius: 12px; }}
             QFrame#appCard:hover {{ background: {c['hover']}; border: 1px solid {c['accent']}; }}
             QCheckBox#appCheck {{ spacing: 9px; font-weight: 600; padding: 5px; }}
@@ -321,18 +329,27 @@ class MainWindow(QMainWindow):
         self.current_title.setText(category)
         for name, button in self.category_buttons.items():
             button.setChecked(name == category)
-        visible_count = 0
-        for card in self.app_cards:
-            visible = category == "Все приложения" or card.property("category") == category
-            card.setVisible(visible)
-            if visible:
-                visible_count += 1
+        self.filter_cards()
+        visible_count = sum(1 for card in self.app_cards if card.isVisible())
         self.category_counter.setText(f"{visible_count} приложений")
         self.scroll.verticalScrollBar().setValue(0)
         self.category_select_button.setEnabled(category != "Все приложения")
         self.category_clear_button.setEnabled(category != "Все приложения")
         if animate:
             self.fade_in(self.catalog)
+
+    def filter_cards(self, *_):
+        query = self.search_input.text().strip().casefold() if hasattr(self, "search_input") else ""
+        visible_count = 0
+        for card, checkbox in zip(self.app_cards, self.checkboxes):
+            app = checkbox.property("app_data") or {}
+            category_match = self.current_category == "Все приложения" or app.get("category") == self.current_category
+            text_match = query in app.get("name", "").casefold() or query in app.get("category", "").casefold()
+            visible = category_match and text_match
+            card.setVisible(visible)
+            visible_count += int(visible)
+        if hasattr(self, "category_counter"):
+            self.category_counter.setText(f"{visible_count} приложений")
 
     def set_category_selection(self, checked):
         if self.current_category == "Все приложения":
