@@ -1,18 +1,17 @@
 import sys
-import os
-import subprocess
-from PySide6.QtCore import QThread, Signal, QUrl
+from PySide6.QtCore import QThread, Signal, QUrl, QPropertyAnimation, QEasingCurve, QAbstractAnimation
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-    QLabel, QPushButton, QCheckBox, QGroupBox, QScrollArea, QTextEdit,
-    QMessageBox, QProgressBar
+    QLabel, QPushButton, QCheckBox, QFrame, QScrollArea, QTextEdit,
+    QMessageBox, QProgressBar, QGraphicsOpacityEffect, QSizePolicy
 )
 from . import __version__
 from .catalog import APPS
 from .installer import install_package, winget_available
 from .shortcuts import create_ggsel_shortcut
 from .updater import latest_release, RELEASES_PAGE
+
 
 class InstallWorker(QThread):
     log = Signal(str)
@@ -28,10 +27,10 @@ class InstallWorker(QThread):
         installed = manual = failed = 0
         total = len(self.selected)
         for index, app in enumerate(self.selected, 1):
-            self.log.emit(f"\n[{index}/{total}] {app['name']}")
+            self.log.emit(f"\\n[{index}/{total}] {app['name']}")
             package = app.get("package")
             if not package:
-                self.log.emit("Автоматический пакет пока не подтверждён. Открываю официальный сайт для ручной установки.")
+                self.log.emit("Автоматический пакет не подтверждён. Открываю официальный сайт для ручной установки.")
                 self.open_requested.emit(app["url"])
                 manual += 1
             else:
@@ -51,97 +50,263 @@ class InstallWorker(QThread):
             self.log.emit(f"Не удалось создать ярлык GGsel: {exc}")
         self.finished_summary.emit(installed, manual, failed)
 
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("SEKTANT Installer")
-        self.resize(960, 720)
+        self.setMinimumSize(900, 650)
+        self.resize(1180, 800)
         self.checkboxes = []
-        root = QWidget()
-        self.setCentralWidget(root)
-        layout = QVBoxLayout(root)
-        header = QLabel("SEKTANT  /  INSTALLER")
-        header.setObjectName("header")
-        layout.addWidget(header)
-        subtitle = QLabel("Портативный установщик программ для Windows 10 и 11")
-        subtitle.setObjectName("subtitle")
-        layout.addWidget(subtitle)
+        self.category_buttons = {}
+        self.current_category = "Все приложения"
+        self._animations = []
 
-        actions = QHBoxLayout()
+        root = QWidget()
+        root.setObjectName("root")
+        self.setCentralWidget(root)
+        outer = QVBoxLayout(root)
+        outer.setContentsMargins(26, 22, 26, 20)
+        outer.setSpacing(16)
+
+        top = QHBoxLayout()
+        brand = QVBoxLayout()
+        title = QLabel("SEKTANT")
+        title.setObjectName("brand")
+        subtitle = QLabel("INSTALLER  /  WINDOWS")
+        subtitle.setObjectName("brandSub")
+        brand.addWidget(title)
+        brand.addWidget(subtitle)
+        top.addLayout(brand)
+        top.addStretch()
+        self.version_label = QLabel(f"VERSION  {__version__}")
+        self.version_label.setObjectName("version")
+        top.addWidget(self.version_label, 0, )
+        outer.addLayout(top)
+
+        hero = QFrame()
+        hero.setObjectName("hero")
+        hero_layout = QHBoxLayout(hero)
+        hero_layout.setContentsMargins(22, 18, 22, 18)
+        hero_text = QVBoxLayout()
+        hero_title = QLabel("Всё необходимое — в одном месте")
+        hero_title.setObjectName("heroTitle")
+        hero_desc = QLabel("Выберите приложения, а SEKTANT поможет установить их на ваш компьютер.")
+        hero_desc.setObjectName("muted")
+        hero_text.addWidget(hero_title)
+        hero_text.addWidget(hero_desc)
+        hero_layout.addLayout(hero_text, 1)
+        self.selected_label = QLabel("Выбрано: 0")
+        self.selected_label.setObjectName("selectedPill")
+        hero_layout.addWidget(self.selected_label)
+        outer.addWidget(hero)
+
+        toolbar = QHBoxLayout()
+        toolbar.setSpacing(9)
         self.all_button = QPushButton("Выбрать всё")
         self.all_button.clicked.connect(lambda: self.set_all(True))
         self.none_button = QPushButton("Снять выбор")
         self.none_button.clicked.connect(lambda: self.set_all(False))
-        actions.addWidget(self.all_button)
-        actions.addWidget(self.none_button)
-        actions.addStretch()
         defaults = QPushButton("Приложения по умолчанию")
         defaults.clicked.connect(self.open_default_apps)
-        actions.addWidget(defaults)
-        activation = QPushButton("Активация Windows")
-        activation.clicked.connect(self.open_activation)
-        actions.addWidget(activation)
-        layout.addLayout(actions)
+        update_button = QPushButton("Проверить обновления")
+        update_button.clicked.connect(self.check_updates)
+        for button in (self.all_button, self.none_button, defaults, update_button):
+            button.setCursor(__import__("PySide6.QtCore", fromlist=["Qt"]).Qt.CursorShape.PointingHandCursor)
+            toolbar.addWidget(button)
+        toolbar.addStretch()
+        outer.addLayout(toolbar)
 
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        catalog = QWidget()
-        catalog_layout = QVBoxLayout(catalog)
-        categories = []
-        for app in APPS:
-            if app["category"] not in categories:
-                categories.append(app["category"])
+        content = QHBoxLayout()
+        content.setSpacing(16)
+        sidebar = QFrame()
+        sidebar.setObjectName("sidebar")
+        sidebar.setFixedWidth(205)
+        side_layout = QVBoxLayout(sidebar)
+        side_layout.setContentsMargins(10, 14, 10, 14)
+        side_layout.setSpacing(6)
+        side_caption = QLabel("КАТЕГОРИИ")
+        side_caption.setObjectName("sideCaption")
+        side_layout.addWidget(side_caption)
+        categories = ["Все приложения"] + list(dict.fromkeys(app["category"] for app in APPS))
         for category in categories:
-            group = QGroupBox(category)
-            group_layout = QVBoxLayout(group)
-            for app in [item for item in APPS if item["category"] == category]:
-                cb = QCheckBox(app["name"])
-                cb.setProperty("app_data", app)
-                self.checkboxes.append(cb)
-                group_layout.addWidget(cb)
-            catalog_layout.addWidget(group)
-        catalog_layout.addStretch()
-        scroll.setWidget(catalog)
-        layout.addWidget(scroll, 1)
+            button = QPushButton(category)
+            button.setObjectName("categoryButton")
+            button.setCheckable(True)
+            button.setCursor(__import__("PySide6.QtCore", fromlist=["Qt"]).Qt.CursorShape.PointingHandCursor)
+            button.clicked.connect(lambda checked=False, name=category: self.show_category(name))
+            self.category_buttons[category] = button
+            side_layout.addWidget(button)
+        side_layout.addStretch()
+        side_note = QLabel("ПРОВЕРЕННЫЕ ИСТОЧНИКИ\nWindows 10 / 11")
+        side_note.setObjectName("sideNote")
+        side_layout.addWidget(side_note)
+        content.addWidget(sidebar)
 
+        catalog_panel = QFrame()
+        catalog_panel.setObjectName("panel")
+        panel_layout = QVBoxLayout(catalog_panel)
+        panel_layout.setContentsMargins(18, 16, 18, 16)
+        panel_layout.setSpacing(10)
+        panel_header = QHBoxLayout()
+        self.category_title = QLabel("Все приложения")
+        self.category_title.setObjectName("sectionTitle")
+        panel_hint = QLabel("ОТМЕТЬТЕ НУЖНЫЕ")
+        panel_hint.setObjectName("sideCaption")
+        panel_header.addWidget(self.category_title)
+        panel_header.addStretch()
+        panel_header.addWidget(panel_hint)
+        panel_layout.addLayout(panel_header)
+
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.catalog = QWidget()
+        self.catalog_layout = QVBoxLayout(self.catalog)
+        self.catalog_layout.setContentsMargins(2, 4, 8, 4)
+        self.catalog_layout.setSpacing(8)
+        for app in APPS:
+            card = QFrame()
+            card.setObjectName("appCard")
+            row = QHBoxLayout(card)
+            row.setContentsMargins(14, 10, 14, 10)
+            cb = QCheckBox(app["name"])
+            cb.setObjectName("appCheck")
+            cb.setProperty("app_data", app)
+            cb.stateChanged.connect(self.update_selected_count)
+            self.checkboxes.append(cb)
+            row.addWidget(cb)
+            row.addStretch()
+            category_tag = QLabel(app["category"])
+            category_tag.setObjectName("tag")
+            row.addWidget(category_tag)
+            card.setProperty("category", app["category"])
+            self.catalog_layout.addWidget(card)
+        self.catalog_layout.addStretch()
+        self.scroll.setWidget(self.catalog)
+        panel_layout.addWidget(self.scroll, 1)
+        content.addWidget(catalog_panel, 1)
+        outer.addLayout(content, 1)
+
+        status = QFrame()
+        status.setObjectName("statusPanel")
+        status_layout = QVBoxLayout(status)
+        status_layout.setContentsMargins(16, 12, 16, 12)
+        status_layout.setSpacing(8)
+        status_head = QHBoxLayout()
+        status_title = QLabel("УСТАНОВКА")
+        status_title.setObjectName("sideCaption")
+        self.progress_text = QLabel("Готов к работе")
+        self.progress_text.setObjectName("muted")
+        status_head.addWidget(status_title)
+        status_head.addStretch()
+        status_head.addWidget(self.progress_text)
+        status_layout.addLayout(status_head)
         self.progress = QProgressBar()
         self.progress.setValue(0)
-        layout.addWidget(self.progress)
+        self.progress.setTextVisible(False)
+        status_layout.addWidget(self.progress)
         self.log = QTextEdit()
         self.log.setReadOnly(True)
         self.log.setPlaceholderText("Здесь появится журнал установки…")
-        self.log.setMaximumHeight(150)
-        layout.addWidget(self.log)
+        self.log.setMaximumHeight(90)
+        status_layout.addWidget(self.log)
+        outer.addWidget(status)
+
         bottom = QHBoxLayout()
-        self.install_button = QPushButton("УСТАНОВИТЬ ВЫБРАННОЕ")
+        self.install_button = QPushButton("УСТАНОВИТЬ ВЫБРАННОЕ  →")
         self.install_button.setObjectName("primary")
+        self.install_button.setMinimumHeight(44)
         self.install_button.clicked.connect(self.start_install)
         bottom.addWidget(self.install_button)
-        update_button = QPushButton("Проверить обновления")
-        update_button.clicked.connect(self.check_updates)
-        bottom.addWidget(update_button)
-        layout.addLayout(bottom)
-        footer = QLabel(f"SEKTANT Installer v{__version__}  •  Только проверенные источники  •  Без рекламы")
+        bottom.addStretch()
+        footer = QLabel("SEKTANT INSTALLER  •  БЕЗ РЕКЛАМЫ В ИНТЕРФЕЙСЕ")
         footer.setObjectName("footer")
-        layout.addWidget(footer)
+        bottom.addWidget(footer)
+        outer.addLayout(bottom)
+
         self.setStyleSheet("""
-            QWidget { background:#111318; color:#e8eaf0; font-family:Segoe UI; font-size:10pt; }
-            QLabel#header { color:#54d6ff; font-size:23pt; font-weight:800; letter-spacing:2px; }
-            QLabel#subtitle, QLabel#footer { color:#9299a8; }
-            QGroupBox { border:1px solid #303642; border-radius:9px; margin-top:12px; padding:12px; font-weight:700; color:#64d9ff; }
-            QGroupBox::title { subcontrol-origin:margin; left:12px; padding:0 6px; }
-            QCheckBox { padding:5px; spacing:9px; }
-            QCheckBox::indicator { width:17px; height:17px; }
-            QPushButton { background:#252b36; border:1px solid #3a4352; border-radius:7px; padding:10px 14px; }
-            QPushButton:hover { border-color:#53cfff; background:#303949; }
-            QPushButton#primary { background:#087fa8; border:0; color:white; font-weight:800; }
-            QPushButton#primary:hover { background:#079acb; }
-            QPushButton:disabled { color:#687080; background:#1b1e25; }
-            QTextEdit { background:#0b0d11; border:1px solid #303642; border-radius:7px; }
-            QProgressBar { background:#202530; border:0; border-radius:5px; height:12px; text-align:center; }
-            QProgressBar::chunk { background:#20bde9; border-radius:5px; }
-            QScrollArea { border:0; }
+            QWidget#root, QWidget { background: #f3f5f9; color: #20232b; font-family: "Segoe UI"; font-size: 10pt; }
+            QLabel#brand { color: #1768d2; font-size: 25pt; font-weight: 800; letter-spacing: 2px; }
+            QLabel#brandSub, QLabel#sideCaption { color: #7b8494; font-size: 8pt; font-weight: 700; letter-spacing: 1px; }
+            QLabel#version, QLabel#selectedPill { background: #e4edfb; color: #245fae; border-radius: 12px; padding: 8px 13px; font-weight: 700; }
+            QFrame#hero { background: #e8f0fc; border: 1px solid #d9e5f7; border-radius: 16px; }
+            QLabel#heroTitle { color: #172b49; font-size: 17pt; font-weight: 700; }
+            QLabel#muted { color: #687386; }
+            QFrame#sidebar, QFrame#panel, QFrame#statusPanel { background: #ffffff; border: 1px solid #e3e7ee; border-radius: 15px; }
+            QLabel#sideNote { color: #929aaa; font-size: 8pt; padding: 8px; }
+            QPushButton { background: #ffffff; color: #293344; border: 1px solid #dce2eb; border-radius: 9px; padding: 9px 13px; font-weight: 600; }
+            QPushButton:hover { background: #edf4ff; border-color: #9dbbe8; color: #145dbb; }
+            QPushButton:pressed { background: #dceaff; }
+            QPushButton#categoryButton { text-align: left; border: 0; background: transparent; padding: 11px 12px; color: #5b6575; }
+            QPushButton#categoryButton:hover { background: #f0f4fa; color: #225fae; }
+            QPushButton#categoryButton:checked { background: #e8f0fc; color: #145dbb; font-weight: 700; }
+            QPushButton#primary { background: #1768d2; color: white; border: 0; border-radius: 11px; padding: 12px 22px; font-weight: 800; }
+            QPushButton#primary:hover { background: #0e59bd; }
+            QPushButton:disabled { background: #e8ebf0; color: #9aa2af; }
+            QLabel#sectionTitle { color: #202b3c; font-size: 15pt; font-weight: 700; }
+            QFrame#appCard { background: #fbfcfe; border: 1px solid #e8ecf2; border-radius: 10px; }
+            QFrame#appCard:hover { background: #f2f7ff; border: 1px solid #b9d1f3; }
+            QCheckBox#appCheck { spacing: 10px; font-weight: 600; padding: 4px; }
+            QCheckBox::indicator { width: 19px; height: 19px; }
+            QCheckBox::indicator:unchecked { background: white; border: 1px solid #b9c2d0; border-radius: 5px; }
+            QCheckBox::indicator:checked { background: #1768d2; border: 1px solid #1768d2; border-radius: 5px; }
+            QLabel#tag { background: #edf1f7; color: #697589; border-radius: 8px; padding: 4px 8px; font-size: 8pt; }
+            QProgressBar { background: #e9edf3; border: 0; border-radius: 5px; height: 9px; }
+            QProgressBar::chunk { background: #2878df; border-radius: 5px; }
+            QTextEdit { background: #f8fafd; border: 1px solid #e5eaf1; border-radius: 9px; padding: 7px; color: #465164; }
+            QScrollArea { background: transparent; }
+            QLabel#footer { color: #9aa2af; font-size: 8pt; letter-spacing: .5px; }
         """)
+        self.show_category("Все приложения")
+        self.update_selected_count()
+        self.fade_in(root)
+
+    def fade_in(self, widget):
+        effect = QGraphicsOpacityEffect(widget)
+        widget.setGraphicsEffect(effect)
+        animation = QPropertyAnimation(effect, b"opacity", self)
+        animation.setDuration(360)
+        animation.setStartValue(0.0)
+        animation.setEndValue(1.0)
+        animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        animation.start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
+        self._animations.append(animation)
+
+    def show_category(self, category):
+        self.current_category = category
+        self.category_title.setText(category)
+        for name, button in self.category_buttons.items():
+            button.setChecked(name == category)
+        effect = self.catalog.graphicsEffect()
+        if effect is None:
+            effect = QGraphicsOpacityEffect(self.catalog)
+            self.catalog.setGraphicsEffect(effect)
+        anim = QPropertyAnimation(effect, b"opacity", self)
+        anim.setDuration(150)
+        anim.setStartValue(1.0)
+        anim.setEndValue(0.25)
+        anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        def finish():
+            for i in range(self.catalog_layout.count()):
+                item = self.catalog_layout.itemAt(i)
+                widget = item.widget()
+                if widget and widget.objectName() == "appCard":
+                    widget.setVisible(category == "Все приложения" or widget.property("category") == category)
+            anim2 = QPropertyAnimation(effect, b"opacity", self)
+            anim2.setDuration(210)
+            anim2.setStartValue(0.25)
+            anim2.setEndValue(1.0)
+            anim2.setEasingCurve(QEasingCurve.Type.OutCubic)
+            anim2.start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
+            self._animations.append(anim2)
+        anim.finished.connect(finish)
+        anim.start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
+        self._animations.append(anim)
+
+    def update_selected_count(self, *_):
+        count = sum(cb.isChecked() for cb in self.checkboxes)
+        self.selected_label.setText(f"Выбрано: {count}")
 
     def set_all(self, checked):
         for checkbox in self.checkboxes:
@@ -149,36 +314,6 @@ class MainWindow(QMainWindow):
 
     def open_default_apps(self):
         QDesktopServices.openUrl(QUrl("ms-settings:defaultapps"))
-
-    def open_activation(self):
-        # Штатная диагностика Microsoft: slmgr.vbs /xpr только показывает срок/состояние активации.
-        try:
-            system_root = os.environ.get("SystemRoot", r"C:\\Windows")
-            script = os.path.join(system_root, "System32", "slmgr.vbs")
-            result = subprocess.run(
-                ["cscript.exe", "//Nologo", script, "/xpr"],
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=20,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            )
-            details = (result.stdout or result.stderr or "").strip()
-            if not details:
-                details = "Windows не вернула сведения о состоянии лицензии."
-        except Exception as exc:
-            details = f"Не удалось получить состояние активации: {exc}"
-
-        QMessageBox.information(
-            self,
-            "Состояние активации Windows",
-            f"{details}\n\n"
-            "Для активации используйте действующий ключ продукта или цифровую лицензию. "
-            "В настройках можно изменить ключ продукта или запустить устранение неполадок.\n\n"
-            "SEKTANT Installer использует только штатные средства Windows и не запускает сторонние активаторы."
-        )
-        QDesktopServices.openUrl(QUrl("ms-settings:activation"))
 
     def start_install(self):
         selected = [cb.property("app_data") for cb in self.checkboxes if cb.isChecked()]
@@ -190,6 +325,7 @@ class MainWindow(QMainWindow):
             return
         self.install_button.setEnabled(False)
         self.progress.setValue(0)
+        self.progress_text.setText("Выполняется установка…")
         self.worker = InstallWorker(selected)
         self.worker.log.connect(self.log.append)
         self.worker.progress.connect(self.progress.setValue)
@@ -199,10 +335,11 @@ class MainWindow(QMainWindow):
 
     def install_finished(self, installed, manual, failed):
         self.install_button.setEnabled(True)
-        self.log.append(f"\nГотово. Установлено: {installed}. Открыто официальных страниц: {manual}. Ошибок: {failed}.")
+        self.progress_text.setText("Завершено")
+        self.log.append(f"\\nГотово. Установлено: {installed}. Открыто официальных страниц: {manual}. Ошибок: {failed}.")
         QMessageBox.information(
             self, "SEKTANT Installer",
-            f"Обработка завершена.\nУстановлено автоматически: {installed}\nОткрыто официальных страниц: {manual}\nОшибок: {failed}\n\nПри желании настройте приложения по умолчанию."
+            f"Обработка завершена.\\nУстановлено автоматически: {installed}\\nОткрыто официальных страниц: {manual}\\nОшибок: {failed}\\n\\nПри желании настройте приложения по умолчанию."
         )
 
     def check_updates(self):
@@ -217,11 +354,14 @@ class MainWindow(QMainWindow):
         except Exception:
             QMessageBox.information(self, "Обновления", f"Не удалось проверить обновления. Страница релизов: {RELEASES_PAGE}")
 
+
 def main():
     app = QApplication(sys.argv)
+    app.setStyle("Fusion")
     window = MainWindow()
     window.show()
     sys.exit(app.exec())
+
 
 if __name__ == "__main__":
     main()
