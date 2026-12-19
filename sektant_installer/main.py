@@ -2,9 +2,9 @@ import sys
 from PySide6.QtCore import QThread, Signal, QUrl, QPropertyAnimation, QEasingCurve, QAbstractAnimation, Qt, QSettings
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
-    QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
+    QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
     QLabel, QPushButton, QCheckBox, QFrame, QScrollArea, QTextEdit,
-    QMessageBox, QProgressBar, QGraphicsOpacityEffect
+    QMessageBox, QProgressBar, QGraphicsOpacityEffect, QSizePolicy
 )
 from . import __version__
 from .catalog import APPS
@@ -27,27 +27,27 @@ class InstallWorker(QThread):
         installed = manual = failed = 0
         total = len(self.selected)
         for index, app in enumerate(self.selected, 1):
-            self.log.emit(f"\\n[{index}/{total}] {app['name']}")
+            self.log.emit(f"\n[{index}/{total}] {app['name']}")
             package = app.get("package")
             if not package:
-                self.log.emit("Автоматический пакет не подтверждён. Открываю официальный сайт для ручной установки.")
+                self.log.emit("Для приложения используется официальный установщик на сайте разработчика.")
                 self.open_requested.emit(app["url"])
                 manual += 1
             else:
                 try:
                     install_package(package, self.log.emit)
-                    self.log.emit("Установка завершена.")
+                    self.log.emit("Команда установки завершена.")
                     installed += 1
                 except Exception as exc:
                     self.log.emit(f"Ошибка установки: {exc}")
-                    self.log.emit("Если официальный источник недоступен, подключите VPN и повторите попытку.")
+                    self.log.emit("Проверьте подключение к интернету и при необходимости повторите попытку.")
                     failed += 1
             self.progress.emit(int(index * 100 / total))
         try:
             path = create_ggsel_shortcut()
-            self.log.emit(f"Ярлык GGsel создан: {path}")
+            self.log.emit(f"Ярлык создан: {path}")
         except Exception as exc:
-            self.log.emit(f"Не удалось создать ярлык GGsel: {exc}")
+            self.log.emit(f"Не удалось создать ярлык: {exc}")
         self.finished_summary.emit(installed, manual, failed)
 
 
@@ -55,56 +55,56 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("SEKTANT Installer")
-        self.setMinimumSize(900, 650)
-        self.resize(1180, 800)
+        self.setMinimumSize(900, 680)
+        self.resize(1160, 820)
         self.checkboxes = []
         self.app_cards = []
         self.category_buttons = {}
         self.category_counts = {}
         self.current_category = "Все приложения"
         self._animations = []
-        self.settings = QSettings('SEKTANT', 'SEKTANT Installer')
-        self.theme = self.settings.value('theme', 'light')
+        self.settings = QSettings("SEKTANT", "SEKTANT Installer")
+        self.theme = self.settings.value("theme", "dark")
 
         root = QWidget()
         root.setObjectName("root")
         self.setCentralWidget(root)
         outer = QVBoxLayout(root)
         outer.setContentsMargins(26, 22, 26, 20)
-        outer.setSpacing(16)
+        outer.setSpacing(14)
 
-        top = QHBoxLayout()
-        brand = QVBoxLayout()
-        title = QLabel("SEKTANT")
-        title.setObjectName("brand")
-        subtitle = QLabel("INSTALLER  /  WINDOWS")
+        header = QHBoxLayout()
+        brand_box = QVBoxLayout()
+        brand = QLabel("SEKTANT")
+        brand.setObjectName("brand")
+        subtitle = QLabel("INSTALLER  /  WINDOWS 10–11")
         subtitle.setObjectName("brandSub")
-        brand.addWidget(title)
-        brand.addWidget(subtitle)
-        top.addLayout(brand)
-        top.addStretch()
+        brand_box.addWidget(brand)
+        brand_box.addWidget(subtitle)
+        header.addLayout(brand_box)
+        header.addStretch()
         self.version_label = QLabel(f"VERSION  {__version__}")
         self.version_label.setObjectName("version")
-        top.addWidget(self.version_label)
-        self.theme_light = QPushButton("☀ Светлая")
-        self.theme_dark = QPushButton("☾ Тёмная")
-        for theme_button in (self.theme_light, self.theme_dark):
-            theme_button.setCheckable(True)
-            theme_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        header.addWidget(self.version_label)
+        self.theme_light = QPushButton("☀  Светлая")
+        self.theme_dark = QPushButton("☾  Тёмная")
+        for button in (self.theme_light, self.theme_dark):
+            button.setCheckable(True)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.theme_light.clicked.connect(lambda: self.set_theme("light"))
         self.theme_dark.clicked.connect(lambda: self.set_theme("dark"))
-        top.addWidget(self.theme_light)
-        top.addWidget(self.theme_dark)
-        outer.addLayout(top)
+        header.addWidget(self.theme_light)
+        header.addWidget(self.theme_dark)
+        outer.addLayout(header)
 
         hero = QFrame()
         hero.setObjectName("hero")
         hero_layout = QHBoxLayout(hero)
-        hero_layout.setContentsMargins(22, 18, 22, 18)
+        hero_layout.setContentsMargins(22, 17, 22, 17)
         hero_text = QVBoxLayout()
         hero_title = QLabel("Всё необходимое — в одном месте")
         hero_title.setObjectName("heroTitle")
-        hero_desc = QLabel("Выберите приложения, а SEKTANT поможет установить их на ваш компьютер.")
+        hero_desc = QLabel("Выберите приложения. SEKTANT поможет установить их из официальных источников.")
         hero_desc.setObjectName("muted")
         hero_text.addWidget(hero_title)
         hero_text.addWidget(hero_desc)
@@ -114,8 +114,7 @@ class MainWindow(QMainWindow):
         hero_layout.addWidget(self.selected_label)
         outer.addWidget(hero)
 
-        toolbar = QHBoxLayout()
-        toolbar.setSpacing(9)
+        tools = QHBoxLayout()
         self.all_button = QPushButton("Выбрать всё")
         self.all_button.clicked.connect(lambda: self.set_all(True))
         self.none_button = QPushButton("Снять выбор")
@@ -126,35 +125,36 @@ class MainWindow(QMainWindow):
         update_button.clicked.connect(self.check_updates)
         for button in (self.all_button, self.none_button, defaults, update_button):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
-            toolbar.addWidget(button)
-        toolbar.addStretch()
-        outer.addLayout(toolbar)
+            tools.addWidget(button)
+        tools.addStretch()
+        outer.addLayout(tools)
 
-        content = QHBoxLayout()
-        content.setSpacing(16)
-        sidebar = QFrame()
-        sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(205)
-        side_layout = QVBoxLayout(sidebar)
-        side_layout.setContentsMargins(10, 14, 10, 14)
-        side_layout.setSpacing(6)
-        side_caption = QLabel("КАТЕГОРИИ")
-        side_caption.setObjectName("sideCaption")
-        side_layout.addWidget(side_caption)
+        category_header = QHBoxLayout()
+        category_title = QLabel("КАТЕГОРИИ ПРИЛОЖЕНИЙ")
+        category_title.setObjectName("sideCaption")
+        category_header.addWidget(category_title)
+        category_header.addStretch()
+        self.category_counter = QLabel("")
+        self.category_counter.setObjectName("muted")
+        category_header.addWidget(self.category_counter)
+        outer.addLayout(category_header)
+
         self.category_scroll = QScrollArea()
         self.category_scroll.setWidgetResizable(True)
+        self.category_scroll.setFixedHeight(54)
         self.category_scroll.setFrameShape(QFrame.Shape.NoFrame)
-        self.category_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.category_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.category_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         category_host = QWidget()
-        self.category_layout = QVBoxLayout(category_host)
-        self.category_layout.setContentsMargins(0, 0, 0, 0)
-        self.category_layout.setSpacing(5)
+        self.category_layout = QHBoxLayout(category_host)
+        self.category_layout.setContentsMargins(1, 2, 1, 5)
+        self.category_layout.setSpacing(7)
         categories = ["Все приложения"] + list(dict.fromkeys(app["category"] for app in APPS))
         self.category_counts["Все приложения"] = len(APPS)
         for app in APPS:
             self.category_counts[app["category"]] = self.category_counts.get(app["category"], 0) + 1
         for category in categories:
-            button = QPushButton(f"{category}   ·   {self.category_counts[category]}")
+            button = QPushButton(f"{category}  ·  {self.category_counts[category]}")
             button.setObjectName("categoryButton")
             button.setCheckable(True)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -164,78 +164,69 @@ class MainWindow(QMainWindow):
             self.category_layout.addWidget(button)
         self.category_layout.addStretch()
         self.category_scroll.setWidget(category_host)
-        side_layout.addWidget(self.category_scroll, 1)
-        side_note = QLabel("ОФИЦИАЛЬНЫЕ ИСТОЧНИКИ\nWindows 10 / 11")
-        side_note.setObjectName("sideNote")
-        side_layout.addWidget(side_note)
-        content.addWidget(sidebar)
+        outer.addWidget(self.category_scroll)
 
-        catalog_panel = QFrame()
-        catalog_panel.setObjectName("panel")
-        panel_layout = QVBoxLayout(catalog_panel)
-        panel_layout.setContentsMargins(18, 16, 18, 16)
+        panel = QFrame()
+        panel.setObjectName("panel")
+        panel_layout = QVBoxLayout(panel)
+        panel_layout.setContentsMargins(16, 14, 16, 14)
         panel_layout.setSpacing(10)
-        panel_header = QHBoxLayout()
-        self.category_title = QLabel("Все приложения")
-        self.category_title.setObjectName("sectionTitle")
-        panel_hint = QLabel("ОТМЕТЬТЕ НУЖНЫЕ")
-        panel_hint.setObjectName("sideCaption")
-        panel_header.addWidget(self.category_title)
-        panel_header.addStretch()
-        panel_header.addWidget(panel_hint)
-        panel_layout.addLayout(panel_header)
-        category_actions = QHBoxLayout()
-        self.category_select_button = QPushButton("Выбрать в категории")
+        panel_head = QHBoxLayout()
+        self.current_title = QLabel("Все приложения")
+        self.current_title.setObjectName("sectionTitle")
+        panel_head.addWidget(self.current_title)
+        panel_head.addStretch()
+        self.category_select_button = QPushButton("Выбрать категорию")
         self.category_select_button.clicked.connect(lambda: self.set_category_selection(True))
-        self.category_clear_button = QPushButton("Снять выбор в категории")
+        self.category_clear_button = QPushButton("Снять выбор")
         self.category_clear_button.clicked.connect(lambda: self.set_category_selection(False))
-        category_actions.addWidget(self.category_select_button)
-        category_actions.addWidget(self.category_clear_button)
-        category_actions.addStretch()
-        panel_layout.addLayout(category_actions)
+        panel_head.addWidget(self.category_select_button)
+        panel_head.addWidget(self.category_clear_button)
+        panel_layout.addLayout(panel_head)
 
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.catalog = QWidget()
-        self.catalog_layout = QVBoxLayout(self.catalog)
-        self.catalog_layout.setContentsMargins(2, 4, 8, 4)
-        self.catalog_layout.setSpacing(8)
-        for app in APPS:
+        self.catalog_grid = QGridLayout(self.catalog)
+        self.catalog_grid.setContentsMargins(2, 3, 5, 5)
+        self.catalog_grid.setHorizontalSpacing(10)
+        self.catalog_grid.setVerticalSpacing(10)
+        for index, app in enumerate(APPS):
             card = QFrame()
             card.setObjectName("appCard")
+            card.setMinimumHeight(66)
+            card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
             row = QHBoxLayout(card)
-            row.setContentsMargins(14, 10, 14, 10)
-            cb = QCheckBox(app["name"])
-            cb.setObjectName("appCheck")
-            cb.setProperty("app_data", app)
-            cb.stateChanged.connect(self.update_selected_count)
-            self.checkboxes.append(cb)
-            self.app_cards.append(card)
-            row.addWidget(cb)
-            row.addStretch()
-            category_tag = QLabel(app["category"])
-            category_tag.setObjectName("tag")
-            row.addWidget(category_tag)
+            row.setContentsMargins(12, 8, 12, 8)
+            checkbox = QCheckBox(app["name"])
+            checkbox.setObjectName("appCheck")
+            checkbox.setProperty("app_data", app)
+            checkbox.stateChanged.connect(self.update_selected_count)
+            self.checkboxes.append(checkbox)
+            row.addWidget(checkbox, 1)
+            tag = QLabel(app["category"])
+            tag.setObjectName("tag")
+            row.addWidget(tag)
             card.setProperty("category", app["category"])
-            self.catalog_layout.addWidget(card)
-        self.catalog_layout.addStretch()
+            self.app_cards.append(card)
+            self.catalog_grid.addWidget(card, index // 2, index % 2)
+        self.catalog_grid.setRowStretch((len(APPS) + 1) // 2, 1)
         self.scroll.setWidget(self.catalog)
         panel_layout.addWidget(self.scroll, 1)
-        content.addWidget(catalog_panel, 1)
-        outer.addLayout(content, 1)
+        outer.addWidget(panel, 1)
 
         status = QFrame()
         status.setObjectName("statusPanel")
         status_layout = QVBoxLayout(status)
-        status_layout.setContentsMargins(16, 12, 16, 12)
-        status_layout.setSpacing(8)
+        status_layout.setContentsMargins(14, 10, 14, 10)
+        status_layout.setSpacing(7)
         status_head = QHBoxLayout()
-        status_title = QLabel("УСТАНОВКА")
-        status_title.setObjectName("sideCaption")
+        status_label = QLabel("УСТАНОВКА")
+        status_label.setObjectName("sideCaption")
         self.progress_text = QLabel("Готов к работе")
         self.progress_text.setObjectName("muted")
-        status_head.addWidget(status_title)
+        status_head.addWidget(status_label)
         status_head.addStretch()
         status_head.addWidget(self.progress_text)
         status_layout.addLayout(status_head)
@@ -246,24 +237,24 @@ class MainWindow(QMainWindow):
         self.log = QTextEdit()
         self.log.setReadOnly(True)
         self.log.setPlaceholderText("Здесь появится журнал установки…")
-        self.log.setMaximumHeight(90)
+        self.log.setMaximumHeight(76)
         status_layout.addWidget(self.log)
         outer.addWidget(status)
 
-        bottom = QHBoxLayout()
+        footer = QHBoxLayout()
         self.install_button = QPushButton("УСТАНОВИТЬ ВЫБРАННОЕ  →")
         self.install_button.setObjectName("primary")
         self.install_button.setMinimumHeight(44)
         self.install_button.clicked.connect(self.start_install)
-        bottom.addWidget(self.install_button)
-        bottom.addStretch()
-        footer = QLabel("SEKTANT INSTALLER  •  БЕЗ РЕКЛАМЫ В ИНТЕРФЕЙСЕ")
-        footer.setObjectName("footer")
-        bottom.addWidget(footer)
-        outer.addLayout(bottom)
+        footer.addWidget(self.install_button)
+        footer.addStretch()
+        footnote = QLabel("SEKTANT INSTALLER  •  WINDOWS 10 / 11")
+        footnote.setObjectName("footer")
+        footer.addWidget(footnote)
+        outer.addLayout(footer)
 
         self.set_theme(self.theme, save=False)
-        self.show_category("Все приложения")
+        self.show_category("Все приложения", animate=False)
         self.update_selected_count()
         self.fade_in(root)
 
@@ -274,20 +265,13 @@ class MainWindow(QMainWindow):
         if save:
             self.settings.setValue("theme", theme)
         if theme == "dark":
-            colors = {
-                "window": "#171a21", "surface": "#202630", "surface2": "#252e3a",
-                "text": "#edf2fa", "muted": "#a0adbf", "border": "#303b4b",
-                "accent": "#72aaff", "accent_bg": "#263d5e", "hover": "#2a394d",
-                "input": "#1b222d", "tag": "#303b4b", "progress": "#303b4b"
-            }
+            c = dict(window="#171a21", surface="#202630", surface2="#252e3a", text="#edf2fa",
+                     muted="#a0adbf", border="#303b4b", accent="#72aaff", accent_bg="#263d5e",
+                     hover="#2a394d", input="#1b222d", tag="#303b4b", progress="#303b4b")
         else:
-            colors = {
-                "window": "#f3f6fb", "surface": "#ffffff", "surface2": "#f8fafd",
-                "text": "#202a38", "muted": "#738096", "border": "#e2e8f0",
-                "accent": "#1768d2", "accent_bg": "#e8f1ff", "hover": "#f0f6ff",
-                "input": "#f8fafd", "tag": "#edf1f7", "progress": "#e8edf4"
-            }
-        c = colors
+            c = dict(window="#f3f6fb", surface="#ffffff", surface2="#f8fafd", text="#202a38",
+                     muted="#738096", border="#e2e8f0", accent="#1768d2", accent_bg="#e8f1ff",
+                     hover="#f0f6ff", input="#f8fafd", tag="#edf1f7", progress="#e8edf4")
         self.setStyleSheet(f"""
             QWidget#root, QWidget {{ background: {c['window']}; color: {c['text']}; font-family: "Segoe UI"; font-size: 10pt; }}
             QLabel#brand {{ color: {c['accent']}; font-size: 25pt; font-weight: 800; letter-spacing: 2px; }}
@@ -296,29 +280,28 @@ class MainWindow(QMainWindow):
             QFrame#hero {{ background: {c['accent_bg']}; border: 1px solid {c['border']}; border-radius: 18px; }}
             QLabel#heroTitle {{ color: {c['text']}; font-size: 18pt; font-weight: 750; }}
             QLabel#muted {{ color: {c['muted']}; }}
-            QFrame#sidebar, QFrame#panel, QFrame#statusPanel {{ background: {c['surface']}; border: 1px solid {c['border']}; border-radius: 16px; }}
-            QLabel#sideNote {{ color: {c['muted']}; font-size: 8pt; padding: 8px; }}
-            QPushButton {{ background: {c['surface']}; color: {c['text']}; border: 1px solid {c['border']}; border-radius: 10px; padding: 9px 13px; font-weight: 600; }}
+            QFrame#panel, QFrame#statusPanel {{ background: {c['surface']}; border: 1px solid {c['border']}; border-radius: 16px; }}
+            QPushButton {{ background: {c['surface']}; color: {c['text']}; border: 1px solid {c['border']}; border-radius: 10px; padding: 8px 12px; font-weight: 600; }}
             QPushButton:hover {{ background: {c['hover']}; border-color: {c['accent']}; }}
             QPushButton:checked {{ background: {c['accent_bg']}; color: {c['accent']}; border-color: {c['accent']}; }}
-            QPushButton#categoryButton {{ text-align: left; border: 0; background: transparent; padding: 9px 10px; color: {c['muted']}; }}
-            QPushButton#categoryButton:hover {{ background: {c['hover']}; color: {c['accent']}; }}
-            QPushButton#categoryButton:checked {{ background: {c['accent_bg']}; color: {c['accent']}; font-weight: 700; }}
+            QPushButton#categoryButton {{ border-radius: 18px; padding: 8px 14px; }}
             QPushButton#primary {{ background: {c['accent']}; color: white; border: 0; border-radius: 12px; padding: 12px 22px; font-weight: 800; }}
             QPushButton#primary:hover {{ background: #347fe0; }}
             QPushButton:disabled {{ background: {c['progress']}; color: {c['muted']}; }}
             QLabel#sectionTitle {{ color: {c['text']}; font-size: 16pt; font-weight: 750; }}
             QFrame#appCard {{ background: {c['surface2']}; border: 1px solid {c['border']}; border-radius: 12px; }}
             QFrame#appCard:hover {{ background: {c['hover']}; border: 1px solid {c['accent']}; }}
-            QCheckBox#appCheck {{ spacing: 10px; font-weight: 600; padding: 5px; }}
+            QCheckBox#appCheck {{ spacing: 9px; font-weight: 600; padding: 5px; }}
             QCheckBox::indicator {{ width: 19px; height: 19px; }}
             QCheckBox::indicator:unchecked {{ background: {c['surface']}; border: 1px solid {c['muted']}; border-radius: 5px; }}
             QCheckBox::indicator:checked {{ background: {c['accent']}; border: 1px solid {c['accent']}; border-radius: 5px; }}
-            QLabel#tag {{ background: {c['tag']}; color: {c['muted']}; border-radius: 8px; padding: 4px 8px; font-size: 8pt; }}
-            QProgressBar {{ background: {c['progress']}; border: 0; border-radius: 5px; height: 9px; }}
+            QLabel#tag {{ background: {c['tag']}; color: {c['muted']}; border-radius: 8px; padding: 4px 7px; font-size: 8pt; }}
+            QProgressBar {{ background: {c['progress']}; border: 0; border-radius: 5px; height: 8px; }}
             QProgressBar::chunk {{ background: {c['accent']}; border-radius: 5px; }}
             QTextEdit {{ background: {c['input']}; border: 1px solid {c['border']}; border-radius: 10px; padding: 7px; color: {c['text']}; }}
             QScrollArea {{ background: transparent; border: 0; }}
+            QScrollBar:horizontal {{ height: 7px; background: transparent; }}
+            QScrollBar::handle:horizontal {{ background: {c['border']}; border-radius: 3px; min-width: 30px; }}
             QLabel#footer {{ color: {c['muted']}; font-size: 8pt; letter-spacing: .5px; }}
         """)
 
@@ -326,28 +309,32 @@ class MainWindow(QMainWindow):
         effect = QGraphicsOpacityEffect(widget)
         widget.setGraphicsEffect(effect)
         animation = QPropertyAnimation(effect, b"opacity", self)
-        animation.setDuration(360)
+        animation.setDuration(420)
         animation.setStartValue(0.0)
         animation.setEndValue(1.0)
         animation.setEasingCurve(QEasingCurve.Type.OutCubic)
         animation.start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
         self._animations.append(animation)
 
-    def show_category(self, category):
-        """Переключает категорию синхронно, без конкурирующих анимаций."""
+    def show_category(self, category, animate=True):
         self.current_category = category
-        self.category_title.setText(category)
+        self.current_title.setText(category)
         for name, button in self.category_buttons.items():
             button.setChecked(name == category)
+        visible_count = 0
         for card in self.app_cards:
             visible = category == "Все приложения" or card.property("category") == category
             card.setVisible(visible)
+            if visible:
+                visible_count += 1
+        self.category_counter.setText(f"{visible_count} приложений")
         self.scroll.verticalScrollBar().setValue(0)
         self.category_select_button.setEnabled(category != "Все приложения")
         self.category_clear_button.setEnabled(category != "Все приложения")
+        if animate:
+            self.fade_in(self.catalog)
 
     def set_category_selection(self, checked):
-        """Меняет выбор только у приложений открытой категории."""
         if self.current_category == "Все приложения":
             return
         for checkbox in self.checkboxes:
@@ -389,11 +376,9 @@ class MainWindow(QMainWindow):
     def install_finished(self, installed, manual, failed):
         self.install_button.setEnabled(True)
         self.progress_text.setText("Завершено")
-        self.log.append(f"\\nГотово. Установлено: {installed}. Открыто официальных страниц: {manual}. Ошибок: {failed}.")
-        QMessageBox.information(
-            self, "SEKTANT Installer",
-            f"Обработка завершена.\\nУстановлено автоматически: {installed}\\nОткрыто официальных страниц: {manual}\\nОшибок: {failed}\\n\\nПри желании настройте приложения по умолчанию."
-        )
+        self.log.append(f"\nГотово. Установлено автоматически: {installed}. Открыто официальных страниц: {manual}. Ошибок: {failed}.")
+        QMessageBox.information(self, "SEKTANT Installer",
+            f"Обработка завершена.\nАвтоматически установлено: {installed}\nОткрыто официальных страниц: {manual}\nОшибок: {failed}\n\nПри желании настройте приложения по умолчанию.")
 
     def check_updates(self):
         try:
