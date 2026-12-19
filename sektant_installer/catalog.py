@@ -19,4 +19,11 @@ APPS = [
     {"name":"Steam","category":"Игровые лаунчеры","package":"Valve.Steam","url":"https://store.steampowered.com/about/"},
     {"name":"Epic Games Store","category":"Игровые лаунчеры","package":"EpicGames.EpicGamesLauncher","url":"https://store.epicgames.com/download"},
     {"name":"qBittorrent","category":"Торрент-клиенты","package":"qBittorrent.qBittorrent","url":"https://www.qbittorrent.org/download"},
+    {"name":"LibreOffice","category":"Офис и документы","package":"TheDocumentFoundation.LibreOffice","url":"https://www.libreoffice.org/download/download/"},
+    {"name":"7-Zip","category":"Архиваторы","package":"7zip.7zip","url":"https://www.7-zip.org/"},
+    {"name":"Notepad++","category":"Разработка","package":"Notepad++.Notepad++","url":"https://notepad-plus-plus.org/downloads/"},
+    {"name":"Visual Studio Code","category":"Разработка","package":"Microsoft.VisualStudioCode","url":"https://code.visualstudio.com/"},
+    {"name":"Microsoft PowerToys","category":"Система и утилиты","package":"Microsoft.PowerToys","url":"https://learn.microsoft.com/windows/powertoys/"},
+    {"name":"ShareX","category":"Система и утилиты","package":"ShareX.ShareX","url":"https://getsharex.com/"},
+    {"name":"Google Drive","category":"Облако и синхронизация","package":"Google.Drive","url":"https://www.google.com/drive/download/"}
 ]
