@@ -25,4 +25,6 @@ APPS = [
     {"name":"Visual Studio Code","category":"Разработка","package":"Microsoft.VisualStudioCode","url":"https://code.visualstudio.com/"},
     {"name":"Microsoft PowerToys","category":"Система и утилиты","package":"Microsoft.PowerToys","url":"https://learn.microsoft.com/windows/powertoys/"},
     {"name":"ShareX","category":"Система и утилиты","package":"ShareX.ShareX","url":"https://getsharex.com/"},
+    {"name":"OBS Studio","category":"Видео и стриминг","package":"OBSProject.OBSStudio","url":"https://obsproject.com/download"},
+    {"name":"DaVinci Resolve (бесплатная версия)","category":"Видео и стриминг","package":None,"url":"https://www.blackmagicdesign.com/products/davinciresolve"},
 ]
