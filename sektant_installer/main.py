@@ -76,6 +76,9 @@ class MainWindow(QMainWindow):
         defaults = QPushButton("Приложения по умолчанию")
         defaults.clicked.connect(self.open_default_apps)
         actions.addWidget(defaults)
+        activation = QPushButton("Активация Windows")
+        activation.clicked.connect(self.open_activation)
+        actions.addWidget(activation)
         layout.addLayout(actions)
 
         scroll = QScrollArea()
@@ -144,6 +147,16 @@ class MainWindow(QMainWindow):
 
     def open_default_apps(self):
         QDesktopServices.openUrl(QUrl("ms-settings:defaultapps"))
+
+    def open_activation(self):
+        QMessageBox.information(
+            self,
+            "Активация Windows",
+            "Откроются системные параметры активации Windows. Для активации используйте действующий ключ продукта или цифровую лицензию, связанную с вашим устройством или учётной записью Microsoft.\n\n"
+            "Если Windows уже имеет цифровую лицензию, подключитесь к интернету и войдите в соответствующую учётную запись Microsoft. Если у вас есть ключ, выберите «Изменить ключ продукта» в настройках активации.\n\n"
+            "Установщик не использует KMS-эмуляторы, активаторы и обходы лицензирования."
+        )
+        QDesktopServices.openUrl(QUrl("ms-settings:activation"))
 
     def start_install(self):
         selected = [cb.property("app_data") for cb in self.checkboxes if cb.isChecked()]
