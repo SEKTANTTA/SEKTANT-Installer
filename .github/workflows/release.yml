@@ -39,11 +39,11 @@ jobs:
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.0.0' }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.0.1' }}
           target_commitish: main
-          name: SEKTANT Installer v1.0.0
+          name: SEKTANT Installer v1.0.1
           body: |
-            ## SEKTANT Installer v1.0.0
+            ## SEKTANT Installer v1.0.1
 
             Портативный установщик программ для Windows 10 и Windows 11.
 
@@ -54,13 +54,14 @@ jobs:
             - Индикатор прогресса, журнал действий и сообщения об ошибках.
             - Проверка обновлений установщика.
             - Быстрый переход к настройкам приложений Windows по умолчанию.
+            - Раздел активации Windows открывает штатные параметры активации для действующего ключа продукта или цифровой лицензии; не использует сторонние активаторы и обходы лицензирования.
             - Создание ярлыка GGsel на рабочем столе после установки.
 
             ### Каталог программ
             - **Браузеры:** Google Chrome, Mozilla Firefox, Opera, Opera GX.
             - **Мессенджеры:** Telegram, Viber, WhatsApp, Discord.
             - **Музыка:** Spotify и Яндекс Музыка.
-            - **VPN:** Happ, NekoBox, v2rayTun.
+            - **VPN:** Happ, NekoBox, v2rayTun, INCY (официальный установщик INCY-DEV).
             - **Медиаплееры:** VLC и Media Player Classic (MPC-HC).
             - **Игры:** Steam и Epic Games Store.
             - **Торренты:** qBittorrent.
