@@ -25,5 +25,4 @@ APPS = [
     {"name":"Visual Studio Code","category":"Разработка","package":"Microsoft.VisualStudioCode","url":"https://code.visualstudio.com/"},
     {"name":"Microsoft PowerToys","category":"Система и утилиты","package":"Microsoft.PowerToys","url":"https://learn.microsoft.com/windows/powertoys/"},
     {"name":"ShareX","category":"Система и утилиты","package":"ShareX.ShareX","url":"https://getsharex.com/"},
-    {"name":"Google Drive","category":"Облако и синхронизация","package":"Google.Drive","url":"https://www.google.com/drive/download/"}
 ]
