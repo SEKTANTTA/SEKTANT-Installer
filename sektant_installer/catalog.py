@@ -1,0 +1,21 @@
+"""Каталог приложений. Winget IDs используются только для известных пакетов."""
+APPS = [
+    {"name":"Google Chrome","category":"Браузеры","package":"Google.Chrome","url":"https://www.google.com/chrome/"},
+    {"name":"Mozilla Firefox","category":"Браузеры","package":"Mozilla.Firefox","url":"https://www.mozilla.org/firefox/new/"},
+    {"name":"Opera","category":"Браузеры","package":"Opera.Opera","url":"https://www.opera.com/"},
+    {"name":"Opera GX","category":"Браузеры","package":"Opera.OperaGX","url":"https://www.opera.com/gx"},
+    {"name":"Telegram Desktop","category":"Мессенджеры","package":"Telegram.TelegramDesktop","url":"https://desktop.telegram.org/"},
+    {"name":"Viber","category":"Мессенджеры","package":"Viber.Viber","url":"https://www.viber.com/"},
+    {"name":"WhatsApp","category":"Мессенджеры","package":"WhatsApp.WhatsApp","url":"https://www.whatsapp.com/download"},
+    {"name":"Discord","category":"Мессенджеры","package":"Discord.Discord","url":"https://discord.com/download"},
+    {"name":"Яндекс Музыка","category":"Музыка","package":None,"url":"https://music.yandex.ru/"},
+    {"name":"Spotify","category":"Музыка","package":"Spotify.Spotify","url":"https://www.spotify.com/download/windows/"},
+    {"name":"Happ","category":"VPN","package":None,"url":"https://github.com/Happ-proxy"},
+    {"name":"NekoBox","category":"VPN","package":None,"url":"https://github.com/MatsuriDayo"},
+    {"name":"v2rayTun","category":"VPN","package":None,"url":"https://github.com/2dust/v2rayNG"},
+    {"name":"Media Player Classic (MPC-HC)","category":"Медиаплееры","package":"clsid2.mpc-hc","url":"https://github.com/clsid2/mpc-hc/releases"},
+    {"name":"VLC Media Player","category":"Медиаплееры","package":"VideoLAN.VLC","url":"https://www.videolan.org/vlc/"},
+    {"name":"Steam","category":"Игровые лаунчеры","package":"Valve.Steam","url":"https://store.steampowered.com/about/"},
+    {"name":"Epic Games Store","category":"Игровые лаунчеры","package":"EpicGames.EpicGamesLauncher","url":"https://store.epicgames.com/download"},
+    {"name":"qBittorrent","category":"Торрент-клиенты","package":"qBittorrent.qBittorrent","url":"https://www.qbittorrent.org/download"},
+]
