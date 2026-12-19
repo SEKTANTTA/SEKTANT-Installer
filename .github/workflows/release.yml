@@ -36,8 +36,38 @@ jobs:
           name: SEKTANT-Installer-Windows-x64
           path: dist/SEKTANT-Installer.exe
       - name: Опубликовать GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.0.0' }}
+          target_commitish: main
+          name: SEKTANT Installer v1.0.0
+          body: |
+            ## SEKTANT Installer v1.0.0
+
+            Портативный установщик программ для Windows 10 и Windows 11.
+
+            ### Возможности
+            - Графический интерфейс на русском языке с тёмным оформлением.
+            - Выбор программ по категориям и установка выбранного набора.
+            - Автоматическая установка через winget в тихом режиме там, где пакет это поддерживает.
+            - Индикатор прогресса, журнал действий и сообщения об ошибках.
+            - Проверка обновлений установщика.
+            - Быстрый переход к настройкам приложений Windows по умолчанию.
+            - Создание ярлыка GGsel на рабочем столе после установки.
+
+            ### Каталог программ
+            - **Браузеры:** Google Chrome, Mozilla Firefox, Opera, Opera GX.
+            - **Мессенджеры:** Telegram, Viber, WhatsApp, Discord.
+            - **Музыка:** Spotify и Яндекс Музыка.
+            - **VPN:** Happ, NekoBox, v2rayTun.
+            - **Медиаплееры:** VLC и Media Player Classic (MPC-HC).
+            - **Игры:** Steam и Epic Games Store.
+            - **Торренты:** qBittorrent.
+
+            ### Важно
+            - Часть приложений может открывать официальный сайт для ручной установки, если автоматическая установка недоступна.
+            - Тихая установка зависит от поддержки конкретного пакета и иногда может требовать действий пользователя или прав администратора.
+            - После установки создаётся ярлык **GGsel** на рабочем столе. Он открывает рекламно-партнёрскую страницу: https://gglead.org/ggsel3/?flow=23966. Другой рекламы в интерфейсе установщика не предусмотрено.
           files: dist/SEKTANT-Installer.exe
+          generate_release_notes: true
