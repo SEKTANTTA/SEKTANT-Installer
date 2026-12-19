@@ -1,5 +1,4 @@
 import sys
-import webbrowser
 from PySide6.QtCore import QThread, Signal, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
@@ -16,30 +15,31 @@ from .updater import latest_release, RELEASES_PAGE
 class InstallWorker(QThread):
     log = Signal(str)
     progress = Signal(int)
-    finished_summary = Signal(int, int)
+    open_requested = Signal(str)
+    finished_summary = Signal(int, int, int)
 
     def __init__(self, selected):
         super().__init__()
         self.selected = selected
 
     def run(self):
-        ok = failed = 0
+        installed = manual = failed = 0
         total = len(self.selected)
         for index, app in enumerate(self.selected, 1):
             self.log.emit(f"\n[{index}/{total}] {app['name']}")
             package = app.get("package")
             if not package:
-                self.log.emit("Нет подтверждённого идентификатора winget. Открываю официальный сайт.")
-                QDesktopServices.openUrl(QUrl(app["url"]))
-                failed += 1
+                self.log.emit("Автоматический пакет пока не подтверждён. Открываю официальный сайт для ручной установки.")
+                self.open_requested.emit(app["url"])
+                manual += 1
             else:
                 try:
                     install_package(package, self.log.emit)
                     self.log.emit("Установка завершена.")
-                    ok += 1
+                    installed += 1
                 except Exception as exc:
-                    self.log.emit(f"Ошибка: {exc}")
-                    self.log.emit("Если источник недоступен, подключите VPN и повторите установку.")
+                    self.log.emit(f"Ошибка установки: {exc}")
+                    self.log.emit("Если официальный источник недоступен, подключите VPN и повторите попытку.")
                     failed += 1
             self.progress.emit(int(index * 100 / total))
         try:
@@ -47,7 +47,7 @@ class InstallWorker(QThread):
             self.log.emit(f"Ярлык GGsel создан: {path}")
         except Exception as exc:
             self.log.emit(f"Не удалось создать ярлык GGsel: {exc}")
-        self.finished_summary.emit(ok, failed)
+        self.finished_summary.emit(installed, manual, failed)
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -158,13 +158,17 @@ class MainWindow(QMainWindow):
         self.worker = InstallWorker(selected)
         self.worker.log.connect(self.log.append)
         self.worker.progress.connect(self.progress.setValue)
+        self.worker.open_requested.connect(lambda url: QDesktopServices.openUrl(QUrl(url)))
         self.worker.finished_summary.connect(self.install_finished)
         self.worker.start()
 
-    def install_finished(self, ok, failed):
+    def install_finished(self, installed, manual, failed):
         self.install_button.setEnabled(True)
-        self.log.append(f"\nГотово. Установлено: {ok}. Требует внимания: {failed}.")
-        QMessageBox.information(self, "SEKTANT Installer", f"Обработка завершена.\nУспешно: {ok}\nТребует внимания: {failed}\n\nПри желании настройте приложения по умолчанию.")
+        self.log.append(f"\nГотово. Установлено: {installed}. Открыто официальных страниц: {manual}. Ошибок: {failed}.")
+        QMessageBox.information(
+            self, "SEKTANT Installer",
+            f"Обработка завершена.\nУстановлено автоматически: {installed}\nОткрыто официальных страниц: {manual}\nОшибок: {failed}\n\nПри желании настройте приложения по умолчанию."
+        )
 
     def check_updates(self):
         try:
