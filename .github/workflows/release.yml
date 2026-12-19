@@ -1,0 +1,41 @@
+name: Сборка и релиз Windows
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Получить исходный код
+        uses: actions/checkout@v4
+      - name: Установить Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Установить зависимости
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Проверить синтаксис
+        run: python -m compileall -q sektant_installer
+      - name: Собрать portable EXE
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name SEKTANT-Installer --collect-all PySide6 -m sektant_installer
+      - name: Загрузить EXE как артефакт
+        uses: actions/upload-artifact@v4
+        with:
+          name: SEKTANT-Installer-Windows-x64
+          path: dist/SEKTANT-Installer.exe
+      - name: Опубликовать GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: dist/SEKTANT-Installer.exe
