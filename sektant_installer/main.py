@@ -1,4 +1,6 @@
 import sys
+import os
+import subprocess
 from PySide6.QtCore import QThread, Signal, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
@@ -149,12 +151,32 @@ class MainWindow(QMainWindow):
         QDesktopServices.openUrl(QUrl("ms-settings:defaultapps"))
 
     def open_activation(self):
+        # Штатная диагностика Microsoft: slmgr.vbs /xpr только показывает срок/состояние активации.
+        try:
+            system_root = os.environ.get("SystemRoot", r"C:\\Windows")
+            script = os.path.join(system_root, "System32", "slmgr.vbs")
+            result = subprocess.run(
+                ["cscript.exe", "//Nologo", script, "/xpr"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=20,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            details = (result.stdout or result.stderr or "").strip()
+            if not details:
+                details = "Windows не вернула сведения о состоянии лицензии."
+        except Exception as exc:
+            details = f"Не удалось получить состояние активации: {exc}"
+
         QMessageBox.information(
             self,
-            "Активация Windows",
-            "Откроются системные параметры активации Windows. Для активации используйте действующий ключ продукта или цифровую лицензию, связанную с вашим устройством или учётной записью Microsoft.\n\n"
-            "Если Windows уже имеет цифровую лицензию, подключитесь к интернету и войдите в соответствующую учётную запись Microsoft. Если у вас есть ключ, выберите «Изменить ключ продукта» в настройках активации.\n\n"
-            "Установщик не использует KMS-эмуляторы, активаторы и обходы лицензирования."
+            "Состояние активации Windows",
+            f"{details}\n\n"
+            "Для активации используйте действующий ключ продукта или цифровую лицензию. "
+            "В настройках можно изменить ключ продукта или запустить устранение неполадок.\n\n"
+            "SEKTANT Installer использует только штатные средства Windows и не запускает сторонние активаторы."
         )
         QDesktopServices.openUrl(QUrl("ms-settings:activation"))
 
