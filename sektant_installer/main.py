@@ -4,7 +4,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QPushButton, QCheckBox, QFrame, QScrollArea, QTextEdit,
-    QMessageBox, QProgressBar, QGraphicsOpacityEffect, QSizePolicy
+    QMessageBox, QProgressBar, QGraphicsOpacityEffect, QSizePolicy, QLineEdit
 )
 from . import __version__
 from .catalog import APPS
@@ -58,7 +58,9 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(900, 650)
         self.resize(1180, 800)
         self.checkboxes = []
+        self.app_cards = []
         self.category_buttons = {}
+        self.category_counts = {}
         self.current_category = "Все приложения"
         self._animations = []
         self.settings = QSettings('SEKTANT', 'SEKTANT Installer')
@@ -139,17 +141,31 @@ class MainWindow(QMainWindow):
         side_caption = QLabel("КАТЕГОРИИ")
         side_caption.setObjectName("sideCaption")
         side_layout.addWidget(side_caption)
+        self.category_scroll = QScrollArea()
+        self.category_scroll.setWidgetResizable(True)
+        self.category_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.category_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        category_host = QWidget()
+        self.category_layout = QVBoxLayout(category_host)
+        self.category_layout.setContentsMargins(0, 0, 0, 0)
+        self.category_layout.setSpacing(5)
         categories = ["Все приложения"] + list(dict.fromkeys(app["category"] for app in APPS))
+        self.category_counts["Все приложения"] = len(APPS)
+        for app in APPS:
+            self.category_counts[app["category"]] = self.category_counts.get(app["category"], 0) + 1
         for category in categories:
-            button = QPushButton(category)
+            button = QPushButton(f"{category}   ·   {self.category_counts[category]}")
             button.setObjectName("categoryButton")
             button.setCheckable(True)
-            button.setCursor(__import__("PySide6.QtCore", fromlist=["Qt"]).Qt.CursorShape.PointingHandCursor)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setMinimumHeight(38)
             button.clicked.connect(lambda checked=False, name=category: self.show_category(name))
             self.category_buttons[category] = button
-            side_layout.addWidget(button)
-        side_layout.addStretch()
-        side_note = QLabel("ПРОВЕРЕННЫЕ ИСТОЧНИКИ\nWindows 10 / 11")
+            self.category_layout.addWidget(button)
+        self.category_layout.addStretch()
+        self.category_scroll.setWidget(category_host)
+        side_layout.addWidget(self.category_scroll, 1)
+        side_note = QLabel("ОФИЦИАЛЬНЫЕ ИСТОЧНИКИ\nWindows 10 / 11")
         side_note.setObjectName("sideNote")
         side_layout.addWidget(side_note)
         content.addWidget(sidebar)
@@ -168,6 +184,15 @@ class MainWindow(QMainWindow):
         panel_header.addStretch()
         panel_header.addWidget(panel_hint)
         panel_layout.addLayout(panel_header)
+        category_actions = QHBoxLayout()
+        self.category_select_button = QPushButton("Выбрать в категории")
+        self.category_select_button.clicked.connect(lambda: self.set_category_selection(True))
+        self.category_clear_button = QPushButton("Снять выбор в категории")
+        self.category_clear_button.clicked.connect(lambda: self.set_category_selection(False))
+        category_actions.addWidget(self.category_select_button)
+        category_actions.addWidget(self.category_clear_button)
+        category_actions.addStretch()
+        panel_layout.addLayout(category_actions)
 
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
@@ -186,6 +211,7 @@ class MainWindow(QMainWindow):
             cb.setProperty("app_data", app)
             cb.stateChanged.connect(self.update_selected_count)
             self.checkboxes.append(cb)
+            self.app_cards.append(card)
             row.addWidget(cb)
             row.addStretch()
             category_tag = QLabel(app["category"])
@@ -275,7 +301,7 @@ class MainWindow(QMainWindow):
             QPushButton {{ background: {c['surface']}; color: {c['text']}; border: 1px solid {c['border']}; border-radius: 10px; padding: 9px 13px; font-weight: 600; }}
             QPushButton:hover {{ background: {c['hover']}; border-color: {c['accent']}; }}
             QPushButton:checked {{ background: {c['accent_bg']}; color: {c['accent']}; border-color: {c['accent']}; }}
-            QPushButton#categoryButton {{ text-align: left; border: 0; background: transparent; padding: 11px 12px; color: {c['muted']}; }}
+            QPushButton#categoryButton {{ text-align: left; border: 0; background: transparent; padding: 9px 10px; color: {c['muted']}; }}
             QPushButton#categoryButton:hover {{ background: {c['hover']}; color: {c['accent']}; }}
             QPushButton#categoryButton:checked {{ background: {c['accent_bg']}; color: {c['accent']}; font-weight: 700; }}
             QPushButton#primary {{ background: {c['accent']}; color: white; border: 0; border-radius: 12px; padding: 12px 22px; font-weight: 800; }}
@@ -308,35 +334,27 @@ class MainWindow(QMainWindow):
         self._animations.append(animation)
 
     def show_category(self, category):
+        """Переключает категорию синхронно, без конкурирующих анимаций."""
         self.current_category = category
         self.category_title.setText(category)
         for name, button in self.category_buttons.items():
             button.setChecked(name == category)
-        effect = self.catalog.graphicsEffect()
-        if effect is None:
-            effect = QGraphicsOpacityEffect(self.catalog)
-            self.catalog.setGraphicsEffect(effect)
-        anim = QPropertyAnimation(effect, b"opacity", self)
-        anim.setDuration(150)
-        anim.setStartValue(1.0)
-        anim.setEndValue(0.25)
-        anim.setEasingCurve(QEasingCurve.Type.OutCubic)
-        def finish():
-            for i in range(self.catalog_layout.count()):
-                item = self.catalog_layout.itemAt(i)
-                widget = item.widget()
-                if widget and widget.objectName() == "appCard":
-                    widget.setVisible(category == "Все приложения" or widget.property("category") == category)
-            anim2 = QPropertyAnimation(effect, b"opacity", self)
-            anim2.setDuration(210)
-            anim2.setStartValue(0.25)
-            anim2.setEndValue(1.0)
-            anim2.setEasingCurve(QEasingCurve.Type.OutCubic)
-            anim2.start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
-            self._animations.append(anim2)
-        anim.finished.connect(finish)
-        anim.start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
-        self._animations.append(anim)
+        for card in self.app_cards:
+            visible = category == "Все приложения" or card.property("category") == category
+            card.setVisible(visible)
+        self.scroll.verticalScrollBar().setValue(0)
+        self.category_select_button.setEnabled(category != "Все приложения")
+        self.category_clear_button.setEnabled(category != "Все приложения")
+
+    def set_category_selection(self, checked):
+        """Меняет выбор только у приложений открытой категории."""
+        if self.current_category == "Все приложения":
+            return
+        for checkbox in self.checkboxes:
+            app = checkbox.property("app_data")
+            if app and app.get("category") == self.current_category:
+                checkbox.setChecked(checked)
+        self.update_selected_count()
 
     def update_selected_count(self, *_):
         count = sum(cb.isChecked() for cb in self.checkboxes)
@@ -345,6 +363,7 @@ class MainWindow(QMainWindow):
     def set_all(self, checked):
         for checkbox in self.checkboxes:
             checkbox.setChecked(checked)
+        self.update_selected_count()
 
     def open_default_apps(self):
         QDesktopServices.openUrl(QUrl("ms-settings:defaultapps"))
