@@ -27,7 +27,7 @@ jobs:
       - name: Проверить синтаксис
         run: python -m compileall -q sektant_installer
       - name: Собрать portable EXE
-        run: pyinstaller --noconfirm --clean --onefile --windowed --name SEKTANT-Installer --collect-all PySide6 -m sektant_installer
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name SEKTANT-Installer --collect-all PySide6 run.py
       - name: Загрузить EXE как артефакт
         uses: actions/upload-artifact@v4
         with:
