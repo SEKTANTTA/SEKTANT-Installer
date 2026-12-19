@@ -13,7 +13,7 @@ def create_ggsel_shortcut():
     shortcut.write_text(
         "[InternetShortcut]\n"
         f"URL={GGSEL_URL}\n"
-        "IconFile=https://ggsel.org/favicon.ico\n"
+        "IconFile=https://ggsel.net/favicon.ico\n"
         "IconIndex=0\n",
         encoding="utf-8",
     )
