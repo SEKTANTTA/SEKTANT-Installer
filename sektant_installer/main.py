@@ -1,5 +1,5 @@
 import sys
-from PySide6.QtCore import QThread, Signal, QUrl, QPropertyAnimation, QEasingCurve, QAbstractAnimation
+from PySide6.QtCore import QThread, Signal, QUrl, QPropertyAnimation, QEasingCurve, QAbstractAnimation, Qt, QSettings
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
@@ -61,6 +61,8 @@ class MainWindow(QMainWindow):
         self.category_buttons = {}
         self.current_category = "Все приложения"
         self._animations = []
+        self.settings = QSettings('SEKTANT', 'SEKTANT Installer')
+        self.theme = self.settings.value('theme', 'light')
 
         root = QWidget()
         root.setObjectName("root")
@@ -81,7 +83,16 @@ class MainWindow(QMainWindow):
         top.addStretch()
         self.version_label = QLabel(f"VERSION  {__version__}")
         self.version_label.setObjectName("version")
-        top.addWidget(self.version_label, 0, )
+        top.addWidget(self.version_label)
+        self.theme_light = QPushButton("☀ Светлая")
+        self.theme_dark = QPushButton("☾ Тёмная")
+        for theme_button in (self.theme_light, self.theme_dark):
+            theme_button.setCheckable(True)
+            theme_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.theme_light.clicked.connect(lambda: self.set_theme("light"))
+        self.theme_dark.clicked.connect(lambda: self.set_theme("dark"))
+        top.addWidget(self.theme_light)
+        top.addWidget(self.theme_dark)
         outer.addLayout(top)
 
         hero = QFrame()
@@ -112,7 +123,7 @@ class MainWindow(QMainWindow):
         update_button = QPushButton("Проверить обновления")
         update_button.clicked.connect(self.check_updates)
         for button in (self.all_button, self.none_button, defaults, update_button):
-            button.setCursor(__import__("PySide6.QtCore", fromlist=["Qt"]).Qt.CursorShape.PointingHandCursor)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
             toolbar.addWidget(button)
         toolbar.addStretch()
         outer.addLayout(toolbar)
@@ -225,42 +236,65 @@ class MainWindow(QMainWindow):
         bottom.addWidget(footer)
         outer.addLayout(bottom)
 
-        self.setStyleSheet("""
-            QWidget#root, QWidget { background: #f3f5f9; color: #20232b; font-family: "Segoe UI"; font-size: 10pt; }
-            QLabel#brand { color: #1768d2; font-size: 25pt; font-weight: 800; letter-spacing: 2px; }
-            QLabel#brandSub, QLabel#sideCaption { color: #7b8494; font-size: 8pt; font-weight: 700; letter-spacing: 1px; }
-            QLabel#version, QLabel#selectedPill { background: #e4edfb; color: #245fae; border-radius: 12px; padding: 8px 13px; font-weight: 700; }
-            QFrame#hero { background: #e8f0fc; border: 1px solid #d9e5f7; border-radius: 16px; }
-            QLabel#heroTitle { color: #172b49; font-size: 17pt; font-weight: 700; }
-            QLabel#muted { color: #687386; }
-            QFrame#sidebar, QFrame#panel, QFrame#statusPanel { background: #ffffff; border: 1px solid #e3e7ee; border-radius: 15px; }
-            QLabel#sideNote { color: #929aaa; font-size: 8pt; padding: 8px; }
-            QPushButton { background: #ffffff; color: #293344; border: 1px solid #dce2eb; border-radius: 9px; padding: 9px 13px; font-weight: 600; }
-            QPushButton:hover { background: #edf4ff; border-color: #9dbbe8; color: #145dbb; }
-            QPushButton:pressed { background: #dceaff; }
-            QPushButton#categoryButton { text-align: left; border: 0; background: transparent; padding: 11px 12px; color: #5b6575; }
-            QPushButton#categoryButton:hover { background: #f0f4fa; color: #225fae; }
-            QPushButton#categoryButton:checked { background: #e8f0fc; color: #145dbb; font-weight: 700; }
-            QPushButton#primary { background: #1768d2; color: white; border: 0; border-radius: 11px; padding: 12px 22px; font-weight: 800; }
-            QPushButton#primary:hover { background: #0e59bd; }
-            QPushButton:disabled { background: #e8ebf0; color: #9aa2af; }
-            QLabel#sectionTitle { color: #202b3c; font-size: 15pt; font-weight: 700; }
-            QFrame#appCard { background: #fbfcfe; border: 1px solid #e8ecf2; border-radius: 10px; }
-            QFrame#appCard:hover { background: #f2f7ff; border: 1px solid #b9d1f3; }
-            QCheckBox#appCheck { spacing: 10px; font-weight: 600; padding: 4px; }
-            QCheckBox::indicator { width: 19px; height: 19px; }
-            QCheckBox::indicator:unchecked { background: white; border: 1px solid #b9c2d0; border-radius: 5px; }
-            QCheckBox::indicator:checked { background: #1768d2; border: 1px solid #1768d2; border-radius: 5px; }
-            QLabel#tag { background: #edf1f7; color: #697589; border-radius: 8px; padding: 4px 8px; font-size: 8pt; }
-            QProgressBar { background: #e9edf3; border: 0; border-radius: 5px; height: 9px; }
-            QProgressBar::chunk { background: #2878df; border-radius: 5px; }
-            QTextEdit { background: #f8fafd; border: 1px solid #e5eaf1; border-radius: 9px; padding: 7px; color: #465164; }
-            QScrollArea { background: transparent; }
-            QLabel#footer { color: #9aa2af; font-size: 8pt; letter-spacing: .5px; }
-        """)
+        self.set_theme(self.theme, save=False)
         self.show_category("Все приложения")
         self.update_selected_count()
         self.fade_in(root)
+
+    def set_theme(self, theme, save=True):
+        self.theme = theme
+        self.theme_light.setChecked(theme == "light")
+        self.theme_dark.setChecked(theme == "dark")
+        if save:
+            self.settings.setValue("theme", theme)
+        if theme == "dark":
+            colors = {
+                "window": "#171a21", "surface": "#202630", "surface2": "#252e3a",
+                "text": "#edf2fa", "muted": "#a0adbf", "border": "#303b4b",
+                "accent": "#72aaff", "accent_bg": "#263d5e", "hover": "#2a394d",
+                "input": "#1b222d", "tag": "#303b4b", "progress": "#303b4b"
+            }
+        else:
+            colors = {
+                "window": "#f3f6fb", "surface": "#ffffff", "surface2": "#f8fafd",
+                "text": "#202a38", "muted": "#738096", "border": "#e2e8f0",
+                "accent": "#1768d2", "accent_bg": "#e8f1ff", "hover": "#f0f6ff",
+                "input": "#f8fafd", "tag": "#edf1f7", "progress": "#e8edf4"
+            }
+        c = colors
+        self.setStyleSheet(f"""
+            QWidget#root, QWidget {{ background: {c['window']}; color: {c['text']}; font-family: "Segoe UI"; font-size: 10pt; }}
+            QLabel#brand {{ color: {c['accent']}; font-size: 25pt; font-weight: 800; letter-spacing: 2px; }}
+            QLabel#brandSub, QLabel#sideCaption {{ color: {c['muted']}; font-size: 8pt; font-weight: 700; letter-spacing: 1px; }}
+            QLabel#version, QLabel#selectedPill {{ background: {c['accent_bg']}; color: {c['accent']}; border-radius: 12px; padding: 8px 13px; font-weight: 700; }}
+            QFrame#hero {{ background: {c['accent_bg']}; border: 1px solid {c['border']}; border-radius: 18px; }}
+            QLabel#heroTitle {{ color: {c['text']}; font-size: 18pt; font-weight: 750; }}
+            QLabel#muted {{ color: {c['muted']}; }}
+            QFrame#sidebar, QFrame#panel, QFrame#statusPanel {{ background: {c['surface']}; border: 1px solid {c['border']}; border-radius: 16px; }}
+            QLabel#sideNote {{ color: {c['muted']}; font-size: 8pt; padding: 8px; }}
+            QPushButton {{ background: {c['surface']}; color: {c['text']}; border: 1px solid {c['border']}; border-radius: 10px; padding: 9px 13px; font-weight: 600; }}
+            QPushButton:hover {{ background: {c['hover']}; border-color: {c['accent']}; }}
+            QPushButton:checked {{ background: {c['accent_bg']}; color: {c['accent']}; border-color: {c['accent']}; }}
+            QPushButton#categoryButton {{ text-align: left; border: 0; background: transparent; padding: 11px 12px; color: {c['muted']}; }}
+            QPushButton#categoryButton:hover {{ background: {c['hover']}; color: {c['accent']}; }}
+            QPushButton#categoryButton:checked {{ background: {c['accent_bg']}; color: {c['accent']}; font-weight: 700; }}
+            QPushButton#primary {{ background: {c['accent']}; color: white; border: 0; border-radius: 12px; padding: 12px 22px; font-weight: 800; }}
+            QPushButton#primary:hover {{ background: #347fe0; }}
+            QPushButton:disabled {{ background: {c['progress']}; color: {c['muted']}; }}
+            QLabel#sectionTitle {{ color: {c['text']}; font-size: 16pt; font-weight: 750; }}
+            QFrame#appCard {{ background: {c['surface2']}; border: 1px solid {c['border']}; border-radius: 12px; }}
+            QFrame#appCard:hover {{ background: {c['hover']}; border: 1px solid {c['accent']}; }}
+            QCheckBox#appCheck {{ spacing: 10px; font-weight: 600; padding: 5px; }}
+            QCheckBox::indicator {{ width: 19px; height: 19px; }}
+            QCheckBox::indicator:unchecked {{ background: {c['surface']}; border: 1px solid {c['muted']}; border-radius: 5px; }}
+            QCheckBox::indicator:checked {{ background: {c['accent']}; border: 1px solid {c['accent']}; border-radius: 5px; }}
+            QLabel#tag {{ background: {c['tag']}; color: {c['muted']}; border-radius: 8px; padding: 4px 8px; font-size: 8pt; }}
+            QProgressBar {{ background: {c['progress']}; border: 0; border-radius: 5px; height: 9px; }}
+            QProgressBar::chunk {{ background: {c['accent']}; border-radius: 5px; }}
+            QTextEdit {{ background: {c['input']}; border: 1px solid {c['border']}; border-radius: 10px; padding: 7px; color: {c['text']}; }}
+            QScrollArea {{ background: transparent; border: 0; }}
+            QLabel#footer {{ color: {c['muted']}; font-size: 8pt; letter-spacing: .5px; }}
+        """)
 
     def fade_in(self, widget):
         effect = QGraphicsOpacityEffect(widget)
