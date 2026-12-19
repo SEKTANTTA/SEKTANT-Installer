@@ -55,8 +55,8 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("SEKTANT Installer")
-        self.setMinimumSize(900, 680)
-        self.resize(1160, 820)
+        self.setMinimumSize(1080, 760)
+        self.resize(1380, 940)
         self.checkboxes = []
         self.app_cards = []
         self.category_buttons = {}
@@ -197,15 +197,15 @@ class MainWindow(QMainWindow):
         self.catalog = QWidget()
         self.catalog_grid = QGridLayout(self.catalog)
         self.catalog_grid.setContentsMargins(2, 3, 5, 5)
-        self.catalog_grid.setHorizontalSpacing(10)
-        self.catalog_grid.setVerticalSpacing(10)
+        self.catalog_grid.setHorizontalSpacing(14)
+        self.catalog_grid.setVerticalSpacing(14)
         for index, app in enumerate(APPS):
             card = QFrame()
             card.setObjectName("appCard")
-            card.setMinimumHeight(66)
+            card.setMinimumHeight(82)
             card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
             row = QHBoxLayout(card)
-            row.setContentsMargins(12, 8, 12, 8)
+            row.setContentsMargins(15, 11, 15, 11)
             icon_map = {
                 "Google Chrome": "🌐", "Mozilla Firefox": "🦊", "Opera": "🔴", "Opera GX": "🔴",
                 "Telegram Desktop": "✈️", "Viber": "📞", "WhatsApp": "🟢", "Discord": "🎮",
@@ -218,7 +218,7 @@ class MainWindow(QMainWindow):
             }
             app_icon = QLabel(icon_map.get(app["name"], "📦"))
             app_icon.setObjectName("appIcon")
-            app_icon.setFixedWidth(30)
+            app_icon.setFixedWidth(36)
             app_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
             row.addWidget(app_icon)
             checkbox = QCheckBox(app["name"])
@@ -356,29 +356,41 @@ class MainWindow(QMainWindow):
 
     def filter_cards(self, *_):
         query = self.search_input.text().strip().casefold() if hasattr(self, "search_input") else ""
-        visible_count = 0
+        visible_cards = []
         for card, checkbox in zip(self.app_cards, self.checkboxes):
             app = checkbox.property("app_data") or {}
-            category_match = self.current_category == "Все приложения" or app.get("category") == self.current_category
-            text_match = query in app.get("name", "").casefold() or query in app.get("category", "").casefold()
-            visible = category_match and text_match
-            card.setVisible(visible)
-            visible_count += int(visible)
+            category_match = (
+                self.current_category == "Все приложения"
+                or app.get("category") == self.current_category
+            )
+            text_match = (
+                query in app.get("name", "").casefold()
+                or query in app.get("category", "").casefold()
+            )
+            if category_match and text_match:
+                visible_cards.append(card)
 
-        # Rebuild the grid after filtering so hidden cards do not leave empty cells.
+        # Rebuild from filter results, never from QWidget visibility state.
         while self.catalog_grid.count():
             self.catalog_grid.takeAt(0)
-        visible_cards = [card for card in self.app_cards if not card.isHidden()]
-        # Clear old stretch factors so filtering cannot leave oversized blank rows.
-        for row_index in range(len(self.app_cards) // 2 + 2):
-            self.catalog_grid.setRowStretch(row_index, 0)
-        for index, card in enumerate(visible_cards):
-            self.catalog_grid.addWidget(card, index // 2, index % 2)
-        if visible_cards:
-            self.catalog_grid.setRowStretch((len(visible_cards) + 1) // 2, 1)
 
+        for row_index in range(len(self.app_cards) + 2):
+            self.catalog_grid.setRowStretch(row_index, 0)
+
+        for card in self.app_cards:
+            card.setVisible(card in visible_cards)
+
+        for index, card in enumerate(visible_cards):
+            card.setParent(self.catalog)
+            self.catalog_grid.addWidget(card, index // 2, index % 2)
+
+        if visible_cards:
+            self.catalog_grid.setRowStretch((len(visible_cards) - 1) // 2 + 1, 1)
+
+        self.catalog_grid.invalidate()
+        self.catalog.updateGeometry()
         if hasattr(self, "category_counter"):
-            self.category_counter.setText(f"{visible_count} приложений")
+            self.category_counter.setText(f"{len(visible_cards)} приложений")
 
     def set_category_selection(self, checked):
         if self.current_category == "Все приложения":
