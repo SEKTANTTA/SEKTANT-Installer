@@ -102,7 +102,7 @@ class MainWindow(QMainWindow):
         hero_layout = QHBoxLayout(hero)
         hero_layout.setContentsMargins(22, 17, 22, 17)
         hero_text = QVBoxLayout()
-        hero_title = QLabel("Установи всё нужное\\nв одном месте")
+        hero_title = QLabel("Установи всё нужное\nв одном месте")
         hero_title.setObjectName("heroTitle")
         hero_desc = QLabel("Выбери программы, которые хочешь установить,\\nи нажми «Установить выбранное».")
         hero_desc.setObjectName("muted")
@@ -369,9 +369,13 @@ class MainWindow(QMainWindow):
         while self.catalog_grid.count():
             self.catalog_grid.takeAt(0)
         visible_cards = [card for card in self.app_cards if not card.isHidden()]
+        # Clear old stretch factors so filtering cannot leave oversized blank rows.
+        for row_index in range(len(self.app_cards) // 2 + 2):
+            self.catalog_grid.setRowStretch(row_index, 0)
         for index, card in enumerate(visible_cards):
             self.catalog_grid.addWidget(card, index // 2, index % 2)
-        self.catalog_grid.setRowStretch((len(visible_cards) + 1) // 2, 1)
+        if visible_cards:
+            self.catalog_grid.setRowStretch((len(visible_cards) + 1) // 2, 1)
 
         if hasattr(self, "category_counter"):
             self.category_counter.setText(f"{visible_count} приложений")
