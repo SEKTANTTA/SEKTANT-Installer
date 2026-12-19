@@ -4,7 +4,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QPushButton, QCheckBox, QFrame, QScrollArea, QTextEdit,
-    QMessageBox, QProgressBar, QGraphicsOpacityEffect, QSizePolicy, QLineEdit
+    QMessageBox, QProgressBar, QGraphicsOpacityEffect
 )
 from . import __version__
 from .catalog import APPS
