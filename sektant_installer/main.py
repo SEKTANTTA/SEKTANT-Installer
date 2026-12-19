@@ -206,6 +206,21 @@ class MainWindow(QMainWindow):
             card.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
             row = QHBoxLayout(card)
             row.setContentsMargins(12, 8, 12, 8)
+            icon_map = {
+                "Google Chrome": "🌐", "Mozilla Firefox": "🦊", "Opera": "🔴", "Opera GX": "🔴",
+                "Telegram Desktop": "✈️", "Viber": "📞", "WhatsApp": "🟢", "Discord": "🎮",
+                "Яндекс Музыка": "🎵", "Spotify": "🎧", "Happ": "🛡️", "INCY": "🔐",
+                "NekoBox": "🐈", "v2rayTun": "🔒", "Media Player Classic (MPC-HC)": "🎬",
+                "VLC Media Player": "▶️", "Steam": "🎮", "Epic Games Store": "🕹️",
+                "qBittorrent": "⬇️", "LibreOffice": "📄", "7-Zip": "🗜️", "Notepad++": "📝",
+                "Visual Studio Code": "💻", "Microsoft PowerToys": "⚙️", "ShareX": "📸",
+                "OBS Studio": "🎥", "DaVinci Resolve (бесплатная версия)": "🎞️"
+            }
+            app_icon = QLabel(icon_map.get(app["name"], "📦"))
+            app_icon.setObjectName("appIcon")
+            app_icon.setFixedWidth(30)
+            app_icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            row.addWidget(app_icon)
             checkbox = QCheckBox(app["name"])
             checkbox.setObjectName("appCheck")
             checkbox.setProperty("app_data", app)
@@ -299,6 +314,7 @@ class MainWindow(QMainWindow):
             QLineEdit#searchInput {{ background: {c['input']}; color: {c['text']}; border: 1px solid {c['border']}; border-radius: 18px; padding: 9px 13px; }}
             QFrame#appCard {{ background: {c['surface2']}; border: 1px solid {c['border']}; border-radius: 12px; }}
             QFrame#appCard:hover {{ background: {c['hover']}; border: 1px solid {c['accent']}; }}
+            QLabel#appIcon {{ font-size: 17pt; }}
             QCheckBox#appCheck {{ spacing: 9px; font-weight: 600; padding: 5px; }}
             QCheckBox::indicator {{ width: 19px; height: 19px; }}
             QCheckBox::indicator:unchecked {{ background: {c['surface']}; border: 1px solid {c['muted']}; border-radius: 5px; }}
