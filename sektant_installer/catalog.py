@@ -10,7 +10,7 @@ APPS = [
     {"name":"Discord","category":"Мессенджеры","package":"Discord.Discord","url":"https://discord.com/download"},
     {"name":"Яндекс Музыка","category":"Музыка","package":None,"url":"https://music.yandex.ru/"},
     {"name":"Spotify","category":"Музыка","package":"Spotify.Spotify","url":"https://www.spotify.com/download/windows/"},
-    {"name":"Happ","category":"VPN","package":None,"url":"https://github.com/Happ-proxy"},
+    {"name":"Happ","category":"VPN","package":None,"url":"https://github.com/Happ-proxy/happ-desktop/releases/latest"},
     {"name":"NekoBox","category":"VPN","package":"qr243vbi.NekoBox","url":"https://github.com/qr243vbi/nekobox/releases"},
     {"name":"v2rayTun","category":"VPN","package":"v2RayTun.Windows","url":"https://v2raytun.com/"},
     {"name":"Media Player Classic (MPC-HC)","category":"Медиаплееры","package":"clsid2.mpc-hc","url":"https://github.com/clsid2/mpc-hc/releases"},
