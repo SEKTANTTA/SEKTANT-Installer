@@ -123,7 +123,10 @@ class MainWindow(QMainWindow):
         defaults.clicked.connect(self.open_default_apps)
         update_button = QPushButton("Проверить обновления")
         update_button.clicked.connect(self.check_updates)
-        for button in (self.all_button, self.none_button, defaults, update_button):
+        mas_button = QPushButton("Активировать Windows")
+        mas_button.setToolTip("Открыть сайт Microsoft Activation Scripts")
+        mas_button.clicked.connect(self.open_mas_page)
+        for button in (self.all_button, self.none_button, defaults, update_button, mas_button):
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             tools.addWidget(button)
         tools.addStretch()
@@ -412,6 +415,19 @@ class MainWindow(QMainWindow):
 
     def open_default_apps(self):
         QDesktopServices.openUrl(QUrl("ms-settings:defaultapps"))
+
+    def open_mas_page(self):
+        answer = QMessageBox.warning(
+            self,
+            "Microsoft Activation Scripts (MAS)",
+            "Сейчас откроется massgrave.dev — сторонний проект, не продукт Microsoft. "
+            "Перед запуском любых скриптов проверьте источник и ознакомьтесь с документацией. "
+            "SEKTANT Installer не скачивает и не запускает скрипты MAS автоматически.",
+            QMessageBox.StandardButton.Open | QMessageBox.StandardButton.Cancel,
+            QMessageBox.StandardButton.Cancel,
+        )
+        if answer == QMessageBox.StandardButton.Open:
+            QDesktopServices.openUrl(QUrl("https://massgrave.dev/"))
 
     def start_install(self):
         selected = [cb.property("app_data") for cb in self.checkboxes if cb.isChecked()]
